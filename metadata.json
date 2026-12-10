@@ -1,0 +1,6 @@
+{
+  "name": "Kebun ManggungJaya",
+  "description": "Website profil kebun, katalog hasil panen pisang, sayuran, dan kelapa segar dari Desa ManggungJaya, Cilamaya Kulon dengan keranjang belanja online, peta lokasi, galeri Google Sheets, dan dashboard admin PostgreSQL.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
