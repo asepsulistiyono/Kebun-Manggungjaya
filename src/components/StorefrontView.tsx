@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { GalleryPhoto, Product, Review, SiteSettings } from '../types.ts';
 import { formatRupiah } from '../lib/reports.ts';
+import { fetchJson } from '../lib/http.ts';
 import { FarmLocationMap } from './FarmLocationMap.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 
@@ -72,7 +73,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     setSubmittingReview(true);
     setReviewFeedback(null);
     try {
-      const res = await fetch('/api/reviews', {
+      await fetchJson('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -83,8 +84,6 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           comment: revComment,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal mengirim ulasan.');
       setRevName('');
       setRevRole('');
       setRevComment('');

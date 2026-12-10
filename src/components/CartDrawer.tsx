@@ -14,6 +14,7 @@ import {
 import { CartItem, OrderRecord, SiteSettings } from '../types.ts';
 import { formatRupiah } from '../lib/reports.ts';
 import { getFreshIdToken } from '../lib/firebase.ts';
+import { fetchJson } from '../lib/http.ts';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -84,7 +85,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     setErrorMsg(null);
     try {
       const idToken = await getFreshIdToken();
-      const res = await fetch('/api/orders', {
+      const data = await fetchJson<{ order: OrderRecord; items?: OrderRecord['items'] }>('/api/orders', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -101,11 +102,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           items: items.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
         }),
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal memproses pesanan.');
-      }
 
       setCreatedOrder({
         ...data.order,
@@ -125,7 +121,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     setConfirmingPay(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/payments/confirm', {
+      const data = await fetchJson<{ order: OrderRecord }>('/api/payments/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -133,10 +129,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           paymentRef: createdOrder.paymentRef,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Konfirmasi pembayaran gagal.');
-      }
       setCreatedOrder((prev) =>
         prev
           ? {

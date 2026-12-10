@@ -1,3 +1,5 @@
+import { fetchJson } from './http.ts';
+
 export interface SheetGalleryRow {
   harvestDate: string;
   title: string;
@@ -12,32 +14,28 @@ export async function createFarmGallerySheet(
   farmName: string,
   tabName = 'GaleriPanen'
 ): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> {
-  const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      properties: {
-        title: `${farmName} — Media Galeri Panen Harian`,
+  const created = await fetchJson<{ spreadsheetId: string; spreadsheetUrl: string }>(
+    'https://sheets.googleapis.com/v4/spreadsheets',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
       },
-      sheets: [
-        {
-          properties: {
-            title: tabName,
-          },
+      body: JSON.stringify({
+        properties: {
+          title: `${farmName} — Media Galeri Panen Harian`,
         },
-      ],
-    }),
-  });
-
-  if (!createRes.ok) {
-    const err = await createRes.json().catch(() => ({}));
-    throw new Error(err?.error?.message || 'Gagal membuat Google Sheet baru.');
-  }
-
-  const created = await createRes.json();
+        sheets: [
+          {
+            properties: {
+              title: tabName,
+            },
+          },
+        ],
+      }),
+    }
+  );
   const spreadsheetId: string = created.spreadsheetId;
 
   // Populate header row and starter example rows
@@ -85,19 +83,12 @@ export async function readGalleryFromSheet(
   preferredTabName?: string
 ): Promise<{ tabUsed: string; rows: SheetGalleryRow[] }> {
   // Fetch spreadsheet metadata first to avoid hardcoding sheet tab names
-  const metaRes = await fetch(
+  const meta = await fetchJson<{ sheets?: Array<{ properties?: { title?: string } }> }>(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }
   );
-
-  if (!metaRes.ok) {
-    const err = await metaRes.json().catch(() => ({}));
-    throw new Error(err?.error?.message || 'Gagal membaca metadata Google Sheet. Pastikan ID Sheet benar dan Anda memiliki akses.');
-  }
-
-  const meta = await metaRes.json();
   const sheetTitles: string[] = (meta.sheets || []).map((s: any) => s?.properties?.title).filter(Boolean);
   if (sheetTitles.length === 0) {
     throw new Error('Spreadsheet tidak memiliki tab lembar kerja.');
@@ -108,7 +99,7 @@ export async function readGalleryFromSheet(
       ? preferredTabName
       : sheetTitles[0];
 
-  const valuesRes = await fetch(
+  const data = await fetchJson<{ values?: string[][] }>(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
       `${tabUsed}!A2:E200`
     )}`,
@@ -116,13 +107,6 @@ export async function readGalleryFromSheet(
       headers: { Authorization: `Bearer ${accessToken}` },
     }
   );
-
-  if (!valuesRes.ok) {
-    const err = await valuesRes.json().catch(() => ({}));
-    throw new Error(err?.error?.message || 'Gagal membaca isi baris Google Sheet.');
-  }
-
-  const data = await valuesRes.json();
   const rawRows: string[][] = data.values || [];
 
   const rows: SheetGalleryRow[] = rawRows
@@ -145,7 +129,7 @@ export async function appendGalleryRowToSheet(
   tabName: string,
   row: Omit<SheetGalleryRow, 'sheetRowId'>
 ): Promise<string> {
-  const res = await fetch(
+  const result = await fetchJson<{ updates?: { updatedRange?: string } }>(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
       `${tabName}!A:E`
     )}:append?valueInputOption=USER_ENTERED`,
@@ -160,13 +144,6 @@ export async function appendGalleryRowToSheet(
       }),
     }
   );
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || 'Gagal menambahkan baris foto ke Google Sheet.');
-  }
-
-  const result = await res.json();
   return result?.updates?.updatedRange || `APPEND-${Date.now()}`;
 }
 
@@ -189,7 +166,7 @@ export async function sendOrderEmailViaGmail(
 
   const raw = btoa(mimeMessage).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+  await fetchJson('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -197,9 +174,4 @@ export async function sendOrderEmailViaGmail(
     },
     body: JSON.stringify({ raw }),
   });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || 'Gagal mengirim email notifikasi via Gmail.');
-  }
 }

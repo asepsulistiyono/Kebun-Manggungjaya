@@ -481,6 +481,19 @@ async function startServer() {
     }
   });
 
+  // Ensure unmatched /api/* routes and Express errors always return JSON (never HTML/plain text)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
+
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api')) {
+      const status = Number(err?.status || err?.statusCode) || 500;
+      return res.status(status).json({ error: err?.message || 'Terjadi kesalahan internal server.' });
+    }
+    next(err);
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: {

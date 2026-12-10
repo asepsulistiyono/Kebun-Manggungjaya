@@ -7,6 +7,7 @@ import { StorefrontView } from './components/StorefrontView.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { OfflineIndicator } from './components/PWAInstallButton.tsx';
+import { fetchJson } from './lib/http.ts';
 
 const DEFAULT_SETTINGS: SiteSettings = {
   id: 1,
@@ -42,9 +43,12 @@ export default function App() {
   const loadStorefront = useCallback(async () => {
     try {
       setStoreError(null);
-      const res = await fetch('/api/storefront');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal memuat etalase.');
+      const data = await fetchJson<{
+        settings?: SiteSettings;
+        products?: Product[];
+        gallery?: GalleryPhoto[];
+        reviews?: Review[];
+      }>('/api/storefront', { retries: 3, retryDelayMs: 1800 });
       if (data.settings) setSettings(data.settings);
       setProducts(data.products || []);
       setGallery(data.gallery || []);

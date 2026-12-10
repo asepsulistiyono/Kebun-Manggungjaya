@@ -44,6 +44,7 @@ import {
   SheetGalleryRow,
 } from '../lib/workspaceApi.ts';
 import { exportSalesReportExcel, exportSalesReportPdf, formatRupiah } from '../lib/reports.ts';
+import { fetchJson } from '../lib/http.ts';
 import { GoogleSignInButton } from './GoogleSignInButton.tsx';
 
 interface AdminDashboardProps {
@@ -135,11 +136,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setLoading(true);
     setAuthError(null);
     try {
-      const meRes = await fetch('/api/me', {
+      const meData = await fetchJson<{ user: { role: string; email: string } }>('/api/me', {
         headers: { Authorization: `Bearer ${idToken}` },
+        retries: 2,
+        retryDelayMs: 1200,
       });
-      const meData = await meRes.json();
-      if (!meRes.ok) throw new Error(meData.error || 'Gagal memverifikasi akun.');
       setCurrentUserRole(meData.user.role);
 
       if (meData.user.role !== 'owner' && meData.user.role !== 'staff') {
@@ -149,11 +150,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return;
       }
 
-      const res = await fetch('/api/admin/overview', {
+      const data = await fetchJson<any>('/api/admin/overview', {
         headers: { Authorization: `Bearer ${idToken}` },
+        retries: 2,
+        retryDelayMs: 1200,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal memuat data admin.');
 
       setSettings(data.settings);
       setFormSettings(data.settings);
@@ -276,21 +277,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   ) => {
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch(`/api/admin/orders/${order.id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({ orderStatus, paymentStatus }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Gagal memperbarui status pesanan.');
-      return;
+    try {
+      await fetchJson(`/api/admin/orders/${order.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ orderStatus, paymentStatus }),
+      });
+      setBannerMsg(`Status pesanan ${order.orderCode} diperbarui menjadi ${orderStatus}.`);
+      await fetchOverview();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal memperbarui status pesanan.');
     }
-    setBannerMsg(`Status pesanan ${order.orderCode} diperbarui menjadi ${orderStatus}.`);
-    await fetchOverview();
   };
 
   const handleSendOrderGmail = (order: OrderRecord) => {
@@ -349,41 +349,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch('/api/admin/products', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({
-        id: editingProductId || undefined,
-        sku: prodSku,
-        name: prodName,
-        category: prodCategory,
-        variety: prodVariety,
-        unit: prodUnit,
-        price: Number(prodPrice),
-        stock: Number(prodStock),
-        minStockAlert: Number(prodMinAlert),
-        harvestSchedule: prodSchedule,
-        imageUrl: prodImage,
-        description: prodDesc,
-        isAvailable: Number(prodStock) > 0,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Gagal menyimpan produk.');
-      return;
+    try {
+      const data = await fetchJson<{ product: Product }>('/api/admin/products', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          id: editingProductId || undefined,
+          sku: prodSku,
+          name: prodName,
+          category: prodCategory,
+          variety: prodVariety,
+          unit: prodUnit,
+          price: Number(prodPrice),
+          stock: Number(prodStock),
+          minStockAlert: Number(prodMinAlert),
+          harvestSchedule: prodSchedule,
+          imageUrl: prodImage,
+          description: prodDesc,
+          isAvailable: Number(prodStock) > 0,
+        }),
+      });
+      setEditingProductId(null);
+      setProdSku('');
+      setProdName('');
+      setProdVariety('');
+      setProdDesc('');
+      setBannerMsg(`Produk ${data.product.name} berhasil disimpan ke PostgreSQL.`);
+      await fetchOverview();
+      onStorefrontDataChanged();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal menyimpan produk.');
     }
-    setEditingProductId(null);
-    setProdSku('');
-    setProdName('');
-    setProdVariety('');
-    setProdDesc('');
-    setBannerMsg(`Produk ${data.product.name} berhasil disimpan ke PostgreSQL.`);
-    await fetchOverview();
-    onStorefrontDataChanged();
   };
 
   const handleEditProduct = (p: Product) => {
@@ -404,42 +403,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteProduct = async (id: number) => {
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch(`/api/admin/products/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Gagal menghapus produk.');
-      return;
+    try {
+      await fetchJson(`/api/admin/products/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      setBannerMsg('Produk berhasil dihapus.');
+      await fetchOverview();
+      onStorefrontDataChanged();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal menghapus produk.');
     }
-    setBannerMsg('Produk berhasil dihapus.');
-    await fetchOverview();
-    onStorefrontDataChanged();
   };
 
   const handleInventoryApiSync = async (e: React.FormEvent) => {
     e.preventDefault();
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch('/api/inventory/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({
-        items: [{ sku: syncSku, stock: Number(syncStockVal) }],
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Sinkronisasi API gagal.');
-      return;
+    try {
+      const data = await fetchJson<{ syncedCount: number }>('/api/inventory/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          items: [{ sku: syncSku, stock: Number(syncStockVal) }],
+        }),
+      });
+      setBannerMsg(`Sinkronisasi API real-time selesai (${data.syncedCount} SKU diperbarui).`);
+      await fetchOverview();
+      onStorefrontDataChanged();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Sinkronisasi API gagal.');
     }
-    setBannerMsg(`Sinkronisasi API real-time selesai (${data.syncedCount} SKU diperbarui).`);
-    await fetchOverview();
-    onStorefrontDataChanged();
   };
 
   const handleCreateGoogleSheet = async () => {
@@ -506,7 +503,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onConfirm: async () => {
           const idToken = await getFreshIdToken();
           if (!idToken) return;
-          const res = await fetch('/api/admin/gallery/sync-sheets', {
+          await fetchJson('/api/admin/gallery/sync-sheets', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -514,8 +511,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             },
             body: JSON.stringify({ rows }),
           });
-          if (!res.ok) throw new Error('Gagal menyimpan sinkronisasi galeri.');
-          await fetch('/api/admin/settings', {
+          await fetchJson('/api/admin/settings', {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
@@ -560,7 +556,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       const idToken = await getFreshIdToken();
       if (!idToken) return;
-      const res = await fetch('/api/admin/gallery', {
+      await fetchJson('/api/admin/gallery', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -576,8 +572,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           source: hasSheet ? 'google_sheets' : 'farm_studio',
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal menyimpan foto.');
 
       setPhotoTitle('');
       setPhotoCaption('');
@@ -598,7 +592,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onConfirm: executeSave,
       });
     } else {
-      await executeSave();
+      try {
+        await executeSave();
+      } catch (err: any) {
+        setBannerMsg(err.message || 'Gagal menyimpan foto galeri.');
+      }
     }
   };
 
@@ -606,53 +604,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch('/api/admin/settings', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify(formSettings),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Gagal menyimpan pengaturan tampilan.');
-      return;
+    try {
+      const data = await fetchJson<{ settings: SiteSettings }>('/api/admin/settings', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(formSettings),
+      });
+      setSettings(data.settings);
+      onSettingsUpdated(data.settings);
+      setBannerMsg('Identitas visual dan pengaturan kebun berhasil diperbarui.');
+      await fetchOverview();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal menyimpan pengaturan tampilan.');
     }
-    setSettings(data.settings);
-    onSettingsUpdated(data.settings);
-    setBannerMsg('Identitas visual dan pengaturan kebun berhasil diperbarui.');
-    await fetchOverview();
   };
 
   const handleUpdateUserRole = async (userId: number, role: string, isActive: boolean) => {
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    const res = await fetch(`/api/admin/users/${userId}/role`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({ role, isActive }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBannerMsg(data.error || 'Gagal memperbarui peran pengguna.');
-      return;
+    try {
+      const data = await fetchJson<{ user: UserRecord }>(`/api/admin/users/${userId}/role`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ role, isActive }),
+      });
+      setBannerMsg(`Peran pengguna ${data.user.email} diperbarui menjadi ${role}.`);
+      await fetchOverview();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal memperbarui peran pengguna.');
     }
-    setBannerMsg(`Peran pengguna ${data.user.email} diperbarui menjadi ${role}.`);
-    await fetchOverview();
   };
 
   const handleMarkNotificationsRead = async () => {
     const idToken = await getFreshIdToken();
     if (!idToken) return;
-    await fetch('/api/admin/notifications/mark-read', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    await fetchOverview();
+    try {
+      await fetchJson('/api/admin/notifications/mark-read', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      await fetchOverview();
+    } catch (err: any) {
+      setBannerMsg(err.message || 'Gagal menandai notifikasi.');
+    }
   };
 
   // Analytics computed metrics
@@ -1539,12 +1539,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={async () => {
                           const idToken = await getFreshIdToken();
                           if (!idToken) return;
-                          await fetch(`/api/admin/gallery/${g.id}`, {
-                            method: 'DELETE',
-                            headers: { Authorization: `Bearer ${idToken}` },
-                          });
-                          await fetchOverview();
-                          onStorefrontDataChanged();
+                          try {
+                            await fetchJson(`/api/admin/gallery/${g.id}`, {
+                              method: 'DELETE',
+                              headers: { Authorization: `Bearer ${idToken}` },
+                            });
+                            await fetchOverview();
+                            onStorefrontDataChanged();
+                          } catch (err: any) {
+                            setBannerMsg(err.message || 'Gagal menghapus foto.');
+                          }
                         }}
                         className="self-end text-xs text-red-700 hover:underline"
                       >
@@ -1630,15 +1634,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onChange={async (e) => {
                       const idToken = await getFreshIdToken();
                       if (!idToken) return;
-                      await fetch('/api/admin/settings', {
-                        method: 'PATCH',
-                        headers: {
-                          'Content-Type': 'application/json',
-                          Authorization: `Bearer ${idToken}`,
-                        },
-                        body: JSON.stringify({ monthlyPdfAutoExport: e.target.checked }),
-                      });
-                      await fetchOverview();
+                      try {
+                        await fetchJson('/api/admin/settings', {
+                          method: 'PATCH',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${idToken}`,
+                          },
+                          body: JSON.stringify({ monthlyPdfAutoExport: e.target.checked }),
+                        });
+                        await fetchOverview();
+                      } catch (err: any) {
+                        setBannerMsg(err.message || 'Gagal memperbarui pengaturan ekspor.');
+                      }
                     }}
                     className="accent-emerald-800 w-4 h-4"
                   />
