@@ -25,6 +25,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
   paymentGatewayProvider: 'Midtrans / Xendit QRIS & VA',
 };
 
+const STOREFRONT_CACHE_KEY = 'kmj_storefront_cache_v1';
+
 export default function App() {
   const [viewMode, setViewMode] = useState<'storefront' | 'admin'>('storefront');
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -48,13 +50,34 @@ export default function App() {
         products?: Product[];
         gallery?: GalleryPhoto[];
         reviews?: Review[];
-      }>('/api/storefront', { retries: 3, retryDelayMs: 1800 });
+      }>('/api/storefront', { retries: 4, retryDelayMs: 1500 });
       if (data.settings) setSettings(data.settings);
       setProducts(data.products || []);
       setGallery(data.gallery || []);
       setReviews(data.reviews || []);
+      try {
+        localStorage.setItem(STOREFRONT_CACHE_KEY, JSON.stringify(data));
+      } catch {
+        // ignore quota errors
+      }
     } catch (err: any) {
-      setStoreError(err.message || 'Gagal terhubung ke server kebun.');
+      let restoredFromCache = false;
+      try {
+        const cachedRaw = localStorage.getItem(STOREFRONT_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached.settings) setSettings(cached.settings);
+          if (Array.isArray(cached.products)) setProducts(cached.products);
+          if (Array.isArray(cached.gallery)) setGallery(cached.gallery);
+          if (Array.isArray(cached.reviews)) setReviews(cached.reviews);
+          restoredFromCache = true;
+        }
+      } catch {
+        // ignore corrupted cache
+      }
+      if (!restoredFromCache) {
+        setStoreError(err.message || 'Gagal terhubung ke server kebun.');
+      }
     } finally {
       setLoadingStore(false);
     }
@@ -70,6 +93,13 @@ export default function App() {
     const handleSync = () => {
       void loadStorefront();
     };
+    es.addEventListener('connected', () => {
+      // Auto-recover if initial fetch occurred while server was waking up
+      setStoreError((prev) => {
+        if (prev) void loadStorefront();
+        return prev;
+      });
+    });
     es.addEventListener('inventory_updated', handleSync);
     es.addEventListener('settings_updated', handleSync);
     return () => {
