@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import {
   addGalleryPhotoAdmin,
   addReviewPublic,
@@ -21,7 +20,8 @@ import {
   upsertProductAdmin,
   createOrderTransaction,
 } from './src/db/queries.ts';
-import { AuthRequest, optionalAuth, requireAdmin, requireAuth } from './src/middleware/auth.ts';
+import { optionalAuth, requireAdmin, requireAuth } from './src/middleware/auth.ts';
+import type { AuthRequest } from './src/middleware/auth.ts';
 import { broadcastEvent, registerSseClient } from './src/lib/events.ts';
 
 function isSafeImageUrl(url: string): boolean {
@@ -45,6 +45,11 @@ async function startServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
     next();
   });
 
@@ -495,6 +500,23 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    // Serve a self-destructing SW at /dev-sw.js so any browser with a lingering
+    // dev SW from earlier sessions cleanly unregisters it and clears stale caches.
+    app.get('/dev-sw.js', (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.send(
+        `self.addEventListener('install',()=>self.skipWaiting());` +
+          `self.addEventListener('activate',(e)=>e.waitUntil((async()=>{` +
+          `const k=await caches.keys();await Promise.all(k.map((n)=>caches.delete(n)));` +
+          `await self.registration.unregister();` +
+          `const c=await self.clients.matchAll({type:'window'});` +
+          `for(const w of c){w.navigate(w.url);}` +
+          `})()));`
+      );
+    });
+
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,

@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import type { Response } from 'express';
 
 export interface RealtimeEvent {
   type: 'order_new' | 'order_updated' | 'inventory_updated' | 'notification_new' | 'settings_updated';

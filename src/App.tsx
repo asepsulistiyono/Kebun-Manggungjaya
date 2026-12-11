@@ -87,6 +87,21 @@ export default function App() {
     void loadStorefront();
   }, [loadStorefront]);
 
+  // Automatic background recovery polling if backend was waking up on initial load
+  useEffect(() => {
+    if (!storeError) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (attempts > 12) {
+        window.clearInterval(timer);
+        return;
+      }
+      void loadStorefront();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [storeError, loadStorefront]);
+
   // Real-time SSE sync for storefront inventory & settings
   useEffect(() => {
     const es = new EventSource('/api/events');
