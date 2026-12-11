@@ -273,46 +273,64 @@ async function runSeed(): Promise<void> {
       }
     }
 
-    const existingGallery = await db.select().from(galleryPhotos).limit(1);
+    const existingGallery = await db.select().from(galleryPhotos);
+    const starterGalleryItems = [
+      {
+        title: 'Sortir Panen Pagi Pisang & Sayuran',
+        caption: 'Hasil petik subuh pukul 06:00 WIB di saung sortir Kebun ManggungJaya sebelum dikirim ke pelanggan.',
+        category: 'Panen Harian',
+        imageUrl: '/src/assets/images/gallery_panen_pagi_1796636749499.jpg',
+        harvestDate: '2026-12-07',
+        sheetRowId: 'ROW-1',
+        source: 'farm_studio',
+      },
+      {
+        title: 'Hamparan Kebun ManggungJaya Pagi Hari',
+        caption: 'Blok tanaman pisang, bedengan sayuran organik, dan barisan pohon kelapa di Desa ManggungJaya, Cilamaya Kulon.',
+        category: 'Lahan Kebun',
+        imageUrl: '/src/assets/images/hero_kebun_manggungjaya_1796636748803.jpg',
+        harvestDate: '2026-12-07',
+        sheetRowId: 'ROW-2',
+        source: 'farm_studio',
+      },
+      {
+        title: 'Pisang Kepok & Cavendish Grade A',
+        caption: 'Matang pohon tanpa karbit, kulit mulus dan manis alami siap kemas.',
+        category: 'Pisang',
+        imageUrl: '/src/assets/images/product_pisang_manggungjaya_1796636749397.jpg',
+        harvestDate: '2026-12-06',
+        sheetRowId: 'ROW-3',
+        source: 'farm_studio',
+      },
+      {
+        title: 'Sayuran Hijau Segar Berembun Pagi',
+        caption: 'Kangkung, bayam hijau, dan sawi caisim dipetik sebelum matahari terik agar daun tetap renyah dan bebas layu.',
+        category: 'Sayuran',
+        imageUrl: '/src/assets/images/product_sayuran_segar_1796636750235.jpg',
+        harvestDate: '2026-12-07',
+        sheetRowId: 'ROW-5',
+        source: 'farm_studio',
+      },
+      {
+        title: 'Kelapa Muda Hijau Embun Pagi',
+        caption: 'Ditebang langsung sesuai permintaan hari ini agar kesegaran air kelapa tetap terjaga.',
+        category: 'Kelapa',
+        imageUrl: '/src/assets/images/product_kelapa_muda_1796636750023.jpg',
+        harvestDate: '2026-12-06',
+        sheetRowId: 'ROW-4',
+        source: 'farm_studio',
+      },
+    ];
+
     if (existingGallery.length === 0) {
-      await db.insert(galleryPhotos).values([
-        {
-          title: 'Sortir Panen Pagi Pisang & Sayuran',
-          caption: 'Hasil petik subuh pukul 06:00 WIB di saung sortir Kebun ManggungJaya sebelum dikirim ke pelanggan.',
-          category: 'Panen Harian',
-          imageUrl: '/src/assets/images/gallery_panen_pagi_1796636749499.jpg',
-          harvestDate: '2026-12-07',
-          sheetRowId: 'ROW-1',
-          source: 'farm_studio',
-        },
-        {
-          title: 'Hamparan Kebun ManggungJaya Pagi Hari',
-          caption: 'Blok tanaman pisang, bedengan sayuran organik, dan barisan pohon kelapa di Desa ManggungJaya, Cilamaya Kulon.',
-          category: 'Lahan Kebun',
-          imageUrl: '/src/assets/images/hero_kebun_manggungjaya_1796636748803.jpg',
-          harvestDate: '2026-12-07',
-          sheetRowId: 'ROW-2',
-          source: 'farm_studio',
-        },
-        {
-          title: 'Pisang Kepok & Cavendish Grade A',
-          caption: 'Matang pohon tanpa karbit, kulit mulus dan manis alami siap kemas.',
-          category: 'Pisang',
-          imageUrl: '/src/assets/images/product_pisang_manggungjaya_1796636749397.jpg',
-          harvestDate: '2026-12-06',
-          sheetRowId: 'ROW-3',
-          source: 'farm_studio',
-        },
-        {
-          title: 'Kelapa Muda Hijau Embun Pagi',
-          caption: 'Ditebang langsung sesuai permintaan hari ini agar kesegaran air kelapa tetap terjaga.',
-          category: 'Kelapa',
-          imageUrl: '/src/assets/images/product_kelapa_muda_1796636750023.jpg',
-          harvestDate: '2026-12-06',
-          sheetRowId: 'ROW-4',
-          source: 'farm_studio',
-        },
-      ]);
+      await db.insert(galleryPhotos).values(starterGalleryItems);
+    } else if (
+      !existingGallery.some((g) => g.sheetRowId === 'ROW-5' || g.category === 'Sayuran')
+    ) {
+      const sayuranStarter = starterGalleryItems.find((item) => item.sheetRowId === 'ROW-5');
+      if (sayuranStarter) {
+        await db.insert(galleryPhotos).values(sayuranStarter);
+      }
     }
 
     const existingReviews = await db.select().from(reviews).limit(1);

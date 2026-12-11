@@ -27,6 +27,70 @@ interface StorefrontViewProps {
 }
 
 const CATEGORIES = ['Semua', 'Pisang', 'Sayuran', 'Kelapa'] as const;
+const GALLERY_CATEGORIES = [
+  'Semua',
+  'Panen Harian',
+  'Pisang',
+  'Sayuran',
+  'Kelapa',
+  'Lahan Kebun',
+] as const;
+
+const FALLBACK_GALLERY_PHOTOS: GalleryPhoto[] = [
+  {
+    id: -1,
+    title: 'Sortir Panen Pagi Pisang & Sayuran',
+    caption:
+      'Hasil petik subuh pukul 06:00 WIB di saung sortir Kebun ManggungJaya sebelum dikirim ke pelanggan.',
+    category: 'Panen Harian',
+    imageUrl: '/src/assets/images/gallery_panen_pagi_1796636749499.jpg',
+    harvestDate: '2026-12-07',
+    sheetRowId: 'ROW-1',
+    source: 'farm_studio',
+  },
+  {
+    id: -2,
+    title: 'Hamparan Kebun ManggungJaya Pagi Hari',
+    caption:
+      'Blok tanaman pisang, bedengan sayuran organik, dan barisan pohon kelapa di Desa ManggungJaya, Cilamaya Kulon.',
+    category: 'Lahan Kebun',
+    imageUrl: '/src/assets/images/hero_kebun_manggungjaya_1796636748803.jpg',
+    harvestDate: '2026-12-07',
+    sheetRowId: 'ROW-2',
+    source: 'farm_studio',
+  },
+  {
+    id: -3,
+    title: 'Pisang Kepok & Cavendish Grade A',
+    caption: 'Matang pohon tanpa karbit, kulit mulus dan manis alami siap kemas.',
+    category: 'Pisang',
+    imageUrl: '/src/assets/images/product_pisang_manggungjaya_1796636749397.jpg',
+    harvestDate: '2026-12-06',
+    sheetRowId: 'ROW-3',
+    source: 'farm_studio',
+  },
+  {
+    id: -4,
+    title: 'Sayuran Hijau Segar Berembun Pagi',
+    caption:
+      'Kangkung, bayam hijau, dan sawi caisim dipetik sebelum matahari terik agar daun tetap renyah dan bebas layu.',
+    category: 'Sayuran',
+    imageUrl: '/src/assets/images/product_sayuran_segar_1796636750235.jpg',
+    harvestDate: '2026-12-07',
+    sheetRowId: 'ROW-5',
+    source: 'farm_studio',
+  },
+  {
+    id: -5,
+    title: 'Kelapa Muda Hijau Embun Pagi',
+    caption: 'Ditebang langsung sesuai permintaan hari ini agar kesegaran air kelapa tetap terjaga.',
+    category: 'Kelapa',
+    imageUrl: '/src/assets/images/product_kelapa_muda_1796636750023.jpg',
+    harvestDate: '2026-12-06',
+    sheetRowId: 'ROW-4',
+    source: 'farm_studio',
+  },
+];
 
 export const StorefrontView: React.FC<StorefrontViewProps> = ({
   settings,
@@ -38,6 +102,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   onOpenAdmin,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
+  const [selectedGalleryCategory, setSelectedGalleryCategory] = useState<string>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhoto | null>(null);
@@ -63,6 +128,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       return matchCat && matchSearch;
     });
   }, [products, selectedCategory, searchQuery]);
+
+  const effectiveGallery = gallery.length > 0 ? gallery : FALLBACK_GALLERY_PHOTOS;
+
+  const filteredGallery = useMemo(() => {
+    if (selectedGalleryCategory === 'Semua') return effectiveGallery;
+    return effectiveGallery.filter((p) => p.category === selectedGalleryCategory);
+  }, [effectiveGallery, selectedGalleryCategory]);
 
   const handleImageError = (key: string) => {
     setBrokenImages((prev) => ({ ...prev, [key]: true }));
@@ -349,7 +421,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       {/* Galeri Foto Kesegaran Panen Harian */}
       <section id="galeri" className="border-t border-stone-200 bg-white py-14">
         <div className="max-w-6xl mx-auto px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
             <div>
               <p className="text-xs font-medium text-stone-500">
                 Dokumentasi Kesegaran Harian · Terhubung Google Sheets
@@ -357,53 +429,85 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-stone-900 mt-1">
                 Galeri Foto Panen Kebun
               </h2>
+              <p className="text-xs text-stone-500 mt-1.5 tabular-nums">
+                Menampilkan {filteredGallery.length} dari {effectiveGallery.length} foto dokumentasi panen terbaru
+              </p>
             </div>
-            <p className="text-xs text-stone-500">
-              Menampilkan {gallery.length} foto dokumentasi panen terbaru
-            </p>
+
+            <div className="flex items-center gap-1 p-1 bg-stone-200/70 rounded-lg overflow-x-auto">
+              {GALLERY_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedGalleryCategory(cat)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    selectedGalleryCategory === cat
+                      ? 'bg-white text-stone-900 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {gallery.map((photo) => {
-              const gKey = `gal-${photo.id}`;
-              return (
-                <button
-                  key={photo.id}
-                  type="button"
-                  onClick={() => setLightboxPhoto(photo)}
-                  className="text-left group rounded-xl border border-stone-200 overflow-hidden bg-[#FAFAF9] transition-transform duration-200 hover:-translate-y-0.5"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">
-                    {brokenImages[gKey] ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-4 text-stone-500">
-                        <Leaf className="w-7 h-7 mb-1.5" />
-                        <span className="text-xs">{photo.title}</span>
-                      </div>
-                    ) : (
-                      <img
-                        src={photo.imageUrl}
-                        alt={photo.title}
-                        referrerPolicy="no-referrer"
-                        onError={() => handleImageError(gKey)}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <div className="flex items-center gap-1.5 text-[11px] text-stone-500 tabular-nums">
-                      <span>{photo.harvestDate}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{photo.category}</span>
+          {filteredGallery.length === 0 ? (
+            <div className="rounded-xl border border-stone-200 bg-[#FAFAF9] p-10 text-center">
+              <p className="text-sm font-medium text-stone-700">
+                Belum ada dokumentasi foto untuk kategori {selectedGalleryCategory}.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedGalleryCategory('Semua')}
+                className="mt-3 text-xs font-semibold text-emerald-900 underline"
+              >
+                Tampilkan semua foto galeri
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredGallery.map((photo) => {
+                const gKey = `gal-${photo.id}`;
+                return (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    onClick={() => setLightboxPhoto(photo)}
+                    className="text-left group rounded-xl border border-stone-200 overflow-hidden bg-[#FAFAF9] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-sm"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                      {brokenImages[gKey] ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-stone-500">
+                          <Leaf className="w-7 h-7 mb-1.5" />
+                          <span className="text-xs">{photo.title}</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={photo.imageUrl}
+                          alt={photo.title}
+                          referrerPolicy="no-referrer"
+                          onError={() => handleImageError(gKey)}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      )}
                     </div>
-                    <h3 className="mt-1 text-sm font-semibold text-stone-900 line-clamp-1">
-                      {photo.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-stone-600 line-clamp-2">{photo.caption}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="p-4">
+                      <div className="flex items-center gap-1.5 text-[11px] text-stone-500 tabular-nums">
+                        <span>{photo.harvestDate}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{photo.category}</span>
+                      </div>
+                      <h3 className="mt-1 text-sm font-semibold text-stone-900 line-clamp-1">
+                        {photo.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-stone-600 line-clamp-2">{photo.caption}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
